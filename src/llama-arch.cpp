@@ -6,6 +6,7 @@
 #include <map>
 #include <vector>
 
+static const std::map<llm_arch, const char *> LLM_ARCH_NAMES = {
     { LLM_ARCH_CLIP,             "clip"             }, // dummy, only used by llama-quantize
     { LLM_ARCH_QWEN,             "qwen"             },
     { LLM_ARCH_QWEN2,            "qwen2"            },
@@ -1249,6 +1250,7 @@ static const std::map<llm_tensor, llm_tensor_info> LLM_TENSOR_INFOS = {
 LLM_KV::LLM_KV(llm_arch arch, const char * suffix) : arch(arch), suffix(suffix) {}
 
 std::string LLM_KV::operator()(llm_kv kv) const {
+    std::string name = ::format(LLM_KV_NAMES.at(kv), LLM_ARCH_NAMES.at(arch));
 
     if (suffix != nullptr) {
         name += ".";
@@ -1277,18 +1279,23 @@ std::string LLM_TN_IMPL::str() const {
 
 std::vector<llm_arch> llm_arch_all() {
     std::vector<llm_arch> ret;
+    ret.reserve(LLM_ARCH_NAMES.size());
+    for (const auto & [arch, _] : LLM_ARCH_NAMES) {
         ret.push_back(arch);
     }
     return ret;
 }
 
 const char * llm_arch_name(llm_arch arch) {
+    auto it = LLM_ARCH_NAMES.find(arch);
+    if (it == LLM_ARCH_NAMES.end()) {
         return "unknown";
     }
     return it->second;
 }
 
 llm_arch llm_arch_from_string(const std::string & name) {
+    for (const auto & kv : LLM_ARCH_NAMES) { // NOLINT
         if (kv.second == name) {
             return kv.first;
         }
@@ -1303,7 +1310,6 @@ const llm_tensor_info & llm_tensor_info_for(llm_tensor tensor) {
 
 bool llm_arch_is_recurrent(const llm_arch & arch) {
     switch (arch) {
-            return true;
         default:
             return false;
     }
@@ -1323,7 +1329,6 @@ bool llm_arch_is_hybrid(const llm_arch & arch) {
 
 bool llm_arch_is_diffusion(const llm_arch & arch) {
     switch (arch) {
-            return true;
         default:
             return false;
     }
