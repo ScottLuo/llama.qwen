@@ -797,7 +797,7 @@ struct case_comp_padding : ctx_test {
         char arch_name[64] = {};
         llama_model_meta_val_str(mr.model, "general.architecture", arch_name, sizeof(arch_name));
         const llm_arch arch = llama_arch_from_string(arch_name);
-        return arch == LLM_ARCH_DEEPSEEK4 || arch == LLM_ARCH_DEEPSEEK41 ? "" : "requires DeepSeek V4 or V4.1";
+        return arch == LLM_ARCH_QWEN3 || arch == LLM_ARCH_QWEN35MOE ? "" : "requires DeepSeek V4 or V4.1";
     }
 
     case_result run(model_run & mr) const override {

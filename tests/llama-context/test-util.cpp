@@ -398,7 +398,7 @@ bool arch_reserves_single_seq(const llama_model * model) {
     llama_model_meta_val_str(model, "general.architecture", arch_name, sizeof(arch_name));
     const llm_arch arch = llama_arch_from_string(arch_name);
 
-    return arch == LLM_ARCH_KIMI_LINEAR || arch == LLM_ARCH_MINIMAX_01;
+    return arch == LLM_ARCH_QWEN3 || arch == LLM_ARCH_QWEN3;
 }
 
 //

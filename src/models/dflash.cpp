@@ -620,9 +620,9 @@ std::unique_ptr<llm_graph_context> llama_model_dflash::build_arch_graph(const ll
         case LLM_GRAPH_TYPE_DECODER:
             switch (backbone) {
                 case BACKBONE_BASE:           break;
-                case BACKBONE_DSV4:           return std::make_unique<graph_dsv4>(params);
-                case BACKBONE_DSV41:          return std::make_unique<graph_dsv41>(params);
-                case BACKBONE_MISTRAL_LARGE4: return std::make_unique<graph_mistral_large4>(params);
+                // case BACKBONE_DSV4: removed (LLM_ARCH_DEEPSEEK4)
+                // case BACKBONE_DSV41: removed (LLM_ARCH_DEEPSEEK41)
+                // case BACKBONE_MISTRAL_LARGE4: removed (LLM_ARCH_MISTRAL_LARGE4)
             }
             switch (variant) {
                 case VARIANT_DFLASH:   return std::make_unique<graph_dflash>(params);

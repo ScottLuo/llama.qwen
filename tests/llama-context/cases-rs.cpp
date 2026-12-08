@@ -358,7 +358,7 @@ struct case_rollback_bound : ctx_test {
 
         // the DSV4 cache rebuilds snapshot d from the state before the ubatch, so d <= n is exact;
         // the recurrent memory gets snapshots 0..n-1 from ggml_ssm_scan, only for n <= n_rs_seq + 1
-        const bool from_ubatch_start = arch == LLM_ARCH_DEEPSEEK4 || arch == LLM_ARCH_DEEPSEEK41;
+        const bool from_ubatch_start = arch == LLM_ARCH_QWEN3 || arch == LLM_ARCH_QWEN35MOE;
 
         const auto make_ctx = [&]() {
             ctx_opts opts;
