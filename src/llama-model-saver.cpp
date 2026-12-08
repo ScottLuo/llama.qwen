@@ -338,6 +338,7 @@ void llama_model_saver::add_kv_from_model() {
     add_kv(LLM_KV_ATTENTION_OUTPUT_LORA_RANK,        hparams.dsv4_o_lora_rank);
     add_kv(LLM_KV_ATTENTION_PASS_LORA_RANK,          hparams.metis_pass_lora_rank);
     add_kv(LLM_KV_ATTENTION_COMPRESS_ROPE_FREQ_BASE, hparams.dsv4_compress_rope_base);
+    if (hparams.n_layer_nextn > 0) {
         // the loader requires one compress ratio per layer, including nextn layers
         const std::vector<uint32_t> compress_ratios(
                 hparams.dsv4_compress_ratios.begin(), hparams.dsv4_compress_ratios.begin() + hparams.n_layer_all);
@@ -351,33 +352,6 @@ void llama_model_saver::add_kv_from_model() {
     add_kv(LLM_KV_HYPER_CONNECTION_MAGNITUDE,           hparams.hc_magnitude);
     add_kv(LLM_KV_HASH_LAYER_COUNT,                     hparams.dsv4_hash_layer_count);
     add_kv(LLM_KV_HYPER_CONNECTION_LOW_RANK,             hparams.hc_low_rank);
-
-        std::vector<uint32_t> kv_src;
-        std::vector<uint32_t> idx_src;
-        for (uint32_t il = 0; il < hparams.n_layer(); ++il) {
-            if (hparams.dsv41_kv_src[il] == (int32_t) il) {
-                kv_src.push_back(il);
-            }
-            if (hparams.dsv41_topk_src[il] == (int32_t) il) {
-                idx_src.push_back(il);
-            }
-        }
-        add_kv(LLM_KV_ATTENTION_KV_SOURCE_LAYERS,      kv_src);
-        add_kv(LLM_KV_ATTENTION_INDEXER_SOURCE_LAYERS, idx_src);
-        if (hparams.dsv41_cand_src >= 0) {
-            add_kv(LLM_KV_ATTENTION_INDEXER_CANDIDATE_SOURCE_LAYER, hparams.dsv41_cand_src);
-            add_kv(LLM_KV_ATTENTION_INDEXER_CANDIDATE_TOP_K_BLOCKS, hparams.dsv41_cand_topk_blocks);
-            add_kv(LLM_KV_ATTENTION_INDEXER_CANDIDATE_BLOCK_SIZE,   hparams.dsv41_cand_block_size);
-        }
-        if (hparams.ple_n_heads > 0) {
-            add_kv(LLM_KV_ENGRAM_PAD_TOKEN_ID, hparams.engram_pad_id);
-            add_kv(LLM_KV_ENGRAM_TOKEN_MAP,    model->engram_token_map);
-        }
-    }
-
-        add_kv(LLM_KV_ENGRAM_PAD_TOKEN_ID, hparams.engram_pad_id);
-        add_kv(LLM_KV_ENGRAM_TOKEN_MAP,    model->engram_token_map);
-    }
 
     // the PLE group only means anything whole: write all of it or none
     if (hparams.ple_n_heads > 0) {
@@ -393,6 +367,7 @@ void llama_model_saver::add_kv_from_model() {
         add_kv(LLM_KV_PLE_CONV_KERNEL,       hparams.ple_conv_kernel);
         add_kv(LLM_KV_PLE_EOS_TOKEN_ID,      hparams.ple_eos_token_id);
         add_kv(LLM_KV_EMBEDDING_LENGTH_PER_LAYER, hparams.ple_head_dim);
+        if (model->engram_multipliers.size() > 0) {
             add_kv(LLM_KV_PLE_LAYER_MULTIPLIERS, model->engram_multipliers);
         } else {
             add_kv(LLM_KV_PLE_LAYER_MULTIPLIERS, std::vector<uint64_t>(
