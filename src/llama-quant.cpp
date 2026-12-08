@@ -311,7 +311,6 @@ static bool tensor_allows_quantization(const llama_model_quantize_params * param
     quantize &= name.find("engram_gate.weight") == std::string::npos;
 
     // hy_v4_flash: these are ggml_add operands
-    if (arch == LLM_ARCH_HY_V4_FLASH) {
         quantize &= name.find("engram_kv_b.weight")            == std::string::npos;
         quantize &= name.find("engram_hc_scale.weight")        == std::string::npos;
         quantize &= name.find("indexer_compressor_ape.weight") == std::string::npos;
@@ -325,14 +324,12 @@ static bool tensor_allows_quantization(const llama_model_quantize_params * param
     quantize &= name.find("per_layer_model_proj") == std::string::npos;
 
     // limite: very small gates and dense connection mixers
-    if (arch == LLM_ARCH_LIMITE) {
         quantize &= name.find("attn_gate.weight")    == std::string::npos;
         quantize &= name.find("attn_ve_gate.weight") == std::string::npos;
         quantize &= name.find("mudd_")               == std::string::npos;
     }
 
     // inkling2: short conv kernels, clip scales, residual mix queries, the relative bias projection and the loop tensors
-    if (arch == LLM_ARCH_INKLING2 || arch == LLM_ARCH_INKLING2_LOOP) {
         quantize &= name.find("_conv.weight")         == std::string::npos;
         quantize &= name.find("_clip.weight")         == std::string::npos;
         quantize &= name.find("_res_query.weight")    == std::string::npos;
@@ -341,7 +338,6 @@ static bool tensor_allows_quantization(const llama_model_quantize_params * param
     }
 
     // zaya1: the top-1 router and the grouped conv kernels stay F32
-    if (arch == LLM_ARCH_ZAYA1) {
         quantize &= name.find("ffn_router_")  == std::string::npos;
         quantize &= name.find("cca_conv_grp") == std::string::npos;
     }
@@ -367,7 +363,6 @@ static bool tensor_allows_quantization(const llama_model_quantize_params * param
     quantize &= name.find("indexer.q_proj.weight") == std::string::npos;
 
     // metis16: small control tensors that steer every layer; the stream and hc_ tables (ne[0] = 4) would fall back to F16
-    if (arch == LLM_ARCH_METIS16) {
         quantize &= name.rfind("depth_mem_", 0) == std::string::npos;
         quantize &= name.rfind("cont_", 0)      == std::string::npos;
         quantize &= name.find("stream_embd")    == std::string::npos;
@@ -377,14 +372,12 @@ static bool tensor_allows_quantization(const llama_model_quantize_params * param
     }
 
     // kimi-k31: the indexer picks the top-k cells, so keep its projections accurate
-    if (arch == LLM_ARCH_KIMI_K31) {
         quantize &= name.find("indexer.attn_q_b") == std::string::npos;
         quantize &= name.find("indexer.attn_k")   == std::string::npos;
         quantize &= name.find("indexer.proj")     == std::string::npos;
     }
 
     // glm5-next
-    if (arch == LLM_ARCH_GLM5_NEXT) {
         quantize &= name.find("hc_")                     == std::string::npos;
         quantize &= name.find("indexer.attn_q_b")        == std::string::npos;
         quantize &= name.find("indexer.attn_k")          == std::string::npos;
@@ -403,12 +396,10 @@ static bool tensor_allows_quantization(const llama_model_quantize_params * param
 
     // xing4_0: do not quantize the MHC hyper-connection gate matrices
     // (the 1D hc_*_base / hc_*_scale tensors are already excluded by the n_dims < 2 rule)
-    if (arch == LLM_ARCH_XING4_0) {
         quantize &= name.find("hc_") == std::string::npos;
     }
 
     // raon1_mini: mHC selectors and small RDA gate projections
-    if (arch == LLM_ARCH_RAON1_MINI) {
         quantize &= name.find("hc_")             == std::string::npos;
         quantize &= name.find("ssm_f_a.weight")  == std::string::npos;
         quantize &= name.find("ssm_f_b.weight")  == std::string::npos;
@@ -417,7 +408,6 @@ static bool tensor_allows_quantization(const llama_model_quantize_params * param
     }
 
     // the decision head of vllm-decision2 is small and computed in F32
-    if (arch == LLM_ARCH_VLLM_DECISION2) {
         quantize &= name.compare(0, 9, "decision.") != 0;
     }
 
@@ -542,7 +532,6 @@ static ggml_type llama_tensor_get_type_impl(quantize_state_impl & qs, ggml_type 
     };
 
     // by default, for glm5-next, don't let these tensors be quantized below Q8_0
-    if (arch == LLM_ARCH_GLM5_NEXT && (
         name.find("attn_q_a")      != std::string::npos ||
         name.find("attn_q_b")      != std::string::npos ||
         name.find("nextn.eh_proj") != std::string::npos))
@@ -559,7 +548,6 @@ static ggml_type llama_tensor_get_type_impl(quantize_state_impl & qs, ggml_type 
 
     // raon1_mini: at Q6_K and Q8_0, where the floors below do not apply, keep the MLA latent projections at source precision:
     // quantizing them costs +5.8% mean KL in Q8_0 for 44 MB. --pure and --tensor-type bypass this, as for the floors
-    if (arch == LLM_ARCH_RAON1_MINI && (ftype == LLAMA_FTYPE_MOSTLY_Q6_K || ftype == LLAMA_FTYPE_MOSTLY_Q8_0) && (
         name.find("attn_kv_a_mqa.weight") != std::string::npos ||
         name.find("attn_k_b.weight")      != std::string::npos ||
         name.find("attn_v_b.weight")      != std::string::npos)) {
@@ -569,7 +557,6 @@ static ggml_type llama_tensor_get_type_impl(quantize_state_impl & qs, ggml_type 
     // bumping to q8_0 is preferred since these tensors are not really big
     // TODO: nemotron 3 super shares ffn_latent and afmoe, bailingmoe3, dots3note, hy-v4, kimi-k3 and laguna share attn_gate.
     //       Widening the guard is likely a win there too, but it changes their files, so it wants a perplexity comparison per architecture first.
-    if (arch == LLM_ARCH_MUSE_SPARK && (category == TENSOR_CATEGORY_FFN_LATENT || category == TENSOR_CATEGORY_ATTENTION_GATE)) {
         if (ggml_is_quantized(new_type) && bits_per_weight(new_type) < bits_per_weight(GGML_TYPE_Q8_0)) { new_type = GGML_TYPE_Q8_0; }
     }
 
@@ -584,7 +571,6 @@ static ggml_type llama_tensor_get_type_impl(quantize_state_impl & qs, ggml_type 
             if (ftype == LLAMA_FTYPE_MOSTLY_MXFP4_MOE) {
                 new_type = GGML_TYPE_Q8_0;
             }
-            else if (arch == LLM_ARCH_FALCON || nx % qk_k != 0) {
                 new_type = GGML_TYPE_Q8_0;
             }
             else if (ftype == LLAMA_FTYPE_MOSTLY_IQ2_XXS || ftype == LLAMA_FTYPE_MOSTLY_IQ2_XS || ftype == LLAMA_FTYPE_MOSTLY_IQ3_XXS ||
@@ -690,15 +676,12 @@ static ggml_type llama_tensor_get_type_impl(quantize_state_impl & qs, ggml_type 
         else if (ftype == LLAMA_FTYPE_MOSTLY_IQ3_XXS && !qs.has_imatrix) { new_type = i_layer < n_layer / 8 ? GGML_TYPE_Q4_K : GGML_TYPE_Q3_K; }
         else if (ftype == LLAMA_FTYPE_MOSTLY_Q3_K_M) {
             new_type = i_layer < n_layer/16 ? GGML_TYPE_Q5_K
-                     : arch != LLM_ARCH_FALCON || use_more_bits(i_layer, n_layer) ? GGML_TYPE_Q4_K
                      : GGML_TYPE_Q3_K;
         }
         else if (ftype == LLAMA_FTYPE_MOSTLY_IQ3_M && (i_layer < n_layer / 8 || (qs.model.hparams.n_expert == 8 && use_more_bits(i_layer, n_layer)))) {
             new_type = GGML_TYPE_Q4_K;
         }
-        else if (ftype == LLAMA_FTYPE_MOSTLY_Q3_K_L) { new_type = arch == LLM_ARCH_FALCON ? GGML_TYPE_Q4_K : GGML_TYPE_Q5_K; }
         else if (ftype == LLAMA_FTYPE_MOSTLY_Q4_K_M) {
-            if (arch == LLM_ARCH_FALCON) {
                 new_type = i_layer < n_layer / 16 ? GGML_TYPE_Q6_K : use_more_bits(i_layer, n_layer) ? GGML_TYPE_Q5_K : GGML_TYPE_Q4_K;
             } else if (use_more_bits(i_layer, n_layer)) { new_type = GGML_TYPE_Q6_K; }
         }
@@ -706,7 +689,6 @@ static ggml_type llama_tensor_get_type_impl(quantize_state_impl & qs, ggml_type 
             new_type = GGML_TYPE_Q5_K;
         }
         else if (ftype == LLAMA_FTYPE_MOSTLY_Q5_K_M && use_more_bits(i_layer, n_layer)) { new_type = GGML_TYPE_Q6_K; }
-        else if (ftype == LLAMA_FTYPE_MOSTLY_Q4_K_S && arch != LLM_ARCH_FALCON && i_layer < n_layer/8) { new_type = GGML_TYPE_Q5_K; }
         else if ((ftype == LLAMA_FTYPE_MOSTLY_Q4_0 || ftype == LLAMA_FTYPE_MOSTLY_Q5_0) && qs.has_imatrix && i_layer < n_layer / 8) {
             // Safeguard against instability in the initial ffn_down layers, which can occur with Q4_0/Q5_0 quantization even when an imatrix is used.
             // The rationale is two-fold: first, to guarantee that the resulting quantization remains consistent with the pre-imatrix state,
@@ -716,7 +698,6 @@ static ggml_type llama_tensor_get_type_impl(quantize_state_impl & qs, ggml_type 
 
         ++qs.i_ffn_down;
     } else if (category == TENSOR_CATEGORY_ATTENTION_OUTPUT) {
-        if (arch != LLM_ARCH_FALCON) {
             if (qs.model.hparams.n_expert == 8) {
                 if (ftype == LLAMA_FTYPE_MOSTLY_Q2_K   || ftype == LLAMA_FTYPE_MOSTLY_IQ3_XS || ftype == LLAMA_FTYPE_MOSTLY_IQ3_XXS ||
                     ftype == LLAMA_FTYPE_MOSTLY_Q3_K_S || ftype == LLAMA_FTYPE_MOSTLY_Q3_K_M  || ftype == LLAMA_FTYPE_MOSTLY_IQ4_NL  ||
@@ -753,7 +734,6 @@ static ggml_type llama_tensor_get_type_impl(quantize_state_impl & qs, ggml_type 
 
     // raon1_mini: the dense attention projections and the shared expert carry most of the low-bit loss, attn_output and attn_gate most of all
     // only raise to a floor, after the counters above are updated, so the rest of the mixture does not change
-    if (arch == LLM_ARCH_RAON1_MINI && ggml_is_quantized(new_type)) {
         const bool k_4_5 = ftype == LLAMA_FTYPE_MOSTLY_Q4_K_S || ftype == LLAMA_FTYPE_MOSTLY_Q4_K_M ||
                            ftype == LLAMA_FTYPE_MOSTLY_Q5_K_S || ftype == LLAMA_FTYPE_MOSTLY_Q5_K_M;
         // IQ4_XS/NL and the 1-3 bit K and IQ mixtures (not Q2_0, TQ1_0, TQ2_0 or Q1_0)
@@ -3831,7 +3811,6 @@ llama_model * llama_quant_model_from_metadata(const llama_quant_model_desc * des
     model->arch = arch;
 
     // infer llm_type: only LLM_TYPE_70B matters for quantization logic
-    if (model->arch == LLM_ARCH_LLAMA && desc->n_layer == 80 && desc->n_head != desc->n_head_kv) { model->type = LLM_TYPE_70B; }
 
     model->hparams.n_embd = desc->n_embd;
     model->hparams.n_embd_head_k_full = desc->n_embd_head_k;

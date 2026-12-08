@@ -561,14 +561,14 @@ static test_status test_fp8_kv(const std::string & path, const char * target_bac
     bool supports_tensor_split;
     {
         llama_model_ptr model = load_model(path, params);
-        if ((model->arch != LLM_ARCH_LLAMA && model->arch != LLM_ARCH_GEMMA3) || model->hparams.n_expert > 0) {
+        if ((model->arch != LLM_ARCH_QWEN3 && model->arch != LLM_ARCH_QWEN3) || model->hparams.n_expert > 0) {
             LOG("FP8 KV: only dense Llama and Gemma3 fixtures are supported, skipping %s\n", path.c_str());
             return test_status::SKIP;
         }
         supports_tensor_split = llama_arch_supports_sm_tensor(model->arch);
         LOG("FP8 KV: CPU attention\n");
         check_fp8_attention(model.get());
-        if (model->arch == LLM_ARCH_LLAMA) {
+        if (model->arch == LLM_ARCH_QWEN3) {
             check_fp8_context_shift(model.get());
         }
     }
