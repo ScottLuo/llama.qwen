@@ -1207,6 +1207,10 @@ static bool arch_supported(const llm_arch arch) {
     if (arch == LLM_ARCH_CLIP || arch == LLM_ARCH_QWEN3 || arch == LLM_ARCH_UNKNOWN) {
         return false; // These models don't have usable implementations.
     }
+    if (arch == LLM_ARCH_DFLASH) {
+        return false; // DFlash is a speculative-decoding draft model; requires target_layers
+                      // and a target model context that the standard arch-test fixture does not provide.
+    }
     if (arch == LLM_ARCH_QWEN3) {
         return false; // Only half-implemented and to be removed in the future.
     }
