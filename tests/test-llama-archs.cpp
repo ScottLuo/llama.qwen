@@ -852,18 +852,7 @@ static gguf_context_ptr get_gguf_ctx(const llm_arch arch, const bool moe, const 
         ms.add_kv(LLM_KV_EXPERT_USED_COUNT,          uint32_t(arch == LLM_ARCH_QWEN3 ? 1 : 2)); // ZAYA routes top-1
         ms.add_kv(LLM_KV_EXPERT_SHARED_COUNT,        uint32_t(1));
 
-        uint32_t gating_func = 2;
-        switch (arch) {
-            case LLM_ARCH_QWEN3:
-                gating_func = 1;
-                break;
-            case LLM_ARCH_QWEN3:
-            case LLM_ARCH_QWEN3:
-                gating_func = 4;
-                break;
-            default:
-                break;
-        }
+        uint32_t gating_func = 2; // default; the arches that overrode this (MELLUM / DEEPSEEK4 / DEEPSEEK41) were pruned in Phase 1
 
         ms.add_kv(LLM_KV_EXPERT_GATING_FUNC,         gating_func); // sigmoid : softmax : sqrtsoftplus
         ms.add_kv(LLM_KV_EXPERT_GROUP_SCALE,         1.0f);
@@ -1190,76 +1179,12 @@ static double check_draft_rollback(llama_model * model, const std::vector<llama_
 
 static bool moe_mandatory(const llm_arch arch) {
     switch (arch) {
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
         case LLM_ARCH_QWEN2MOE:
         case LLM_ARCH_QWEN3MOE:
         case LLM_ARCH_QWEN3NEXT:
         case LLM_ARCH_QWEN3VLMOE:
-        case LLM_ARCH_QWEN3:
         case LLM_ARCH_QWEN35MOE:
-        case LLM_ARCH_QWEN3:
         case LLM_ARCH_QWEN4EXP:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
             return true;
         default:
             return false;
@@ -1271,16 +1196,8 @@ static bool moe_implemented(const llm_arch arch) {
         return true;
     }
     switch (arch) {
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-        case LLM_ARCH_QWEN3:
-            return true;
+        // the arches that returned true here (LLAMA/GEMMA4/REFACT/MINICPM/GRANITE/GRANITE_MOE/MISTRAL3/LLAMA_EMBED/K2_HORIZON)
+        // were pruned in Phase 1; only the MoE-mandatory arches remain
         default:
             return false;
     }
