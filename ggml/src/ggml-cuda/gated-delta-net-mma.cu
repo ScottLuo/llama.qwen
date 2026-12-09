@@ -1,4 +1,5 @@
 #include "gated-delta-net-mma.cuh"
+#include "gated-delta-net-mma-dispatch.cuh"
 #include "mma.cuh"
 
 #include <climits>
@@ -7,6 +8,11 @@
 namespace ggml_cuda_gated_delta_net_mma {
 constexpr int D = 128;
 using bf16      = nv_bfloat16;
+
+// exp2f(x * LOG2E) == expf(x); exp2f maps to the fast MUFU-based MUFU.EX2 path, whereas
+// expf falls back to a slower SFU sequence. LOG2E is shared with the host-side unit test so the
+// two never drift.
+constexpr float LOG2E = gdn_mma::log2e_f;
 
 template <int R, int C> struct matrix {
 #ifdef GGML_USE_HIP
@@ -280,7 +286,7 @@ static __global__ __launch_bounds__(256, BLOCKS) void gdn_single(ggml_cuda_gdn_m
                 for (int i = 0; i < acc::ne; ++i) {
                     const int t = r + acc::get_i(i);
                     const int v = c + acc::get_j(i);
-                    const float decay = expf(s.prefix[t]);
+                    const float decay = exp2f(s.prefix[t] * LOG2E);
                     const float vv    = t < valid ? a.v[voff + (t0 + t) * a.sv2 + v] : 0.f;
                     s.delta.store(t, v, s.beta[t] * (vv - decay * ks.x[i]));
                     base_output[ti / warps].x[i] = decay * qs.x[i];
@@ -300,7 +306,7 @@ static __global__ __launch_bounds__(256, BLOCKS) void gdn_single(ggml_cuda_gdn_m
 #pragma unroll
             for (int i = 0; i < acc::ne; ++i) {
                 const int   rr = r + acc::get_i(i), cc = c + acc::get_j(i);
-                const float v = rr < valid && cc <= rr ? x.x[i] * expf(s.prefix[rr] - s.prefix[cc]) : 0.f;
+                const float v = rr < valid && cc <= rr ? x.x[i] * exp2f((s.prefix[rr] - s.prefix[cc]) * LOG2E) : 0.f;
                 if (gram) {
                     if (cc < rr) {
                         s.lower[s.lower_index(rr, cc)] = v * s.beta[rr];
@@ -374,10 +380,10 @@ static __global__ __launch_bounds__(256, BLOCKS) void gdn_single(ggml_cuda_gdn_m
             const int v = i % V;
             const int j = s.scratch.solved.index(t, v);
             const float x = __bfloat162float(s.scratch.solved.hi[j]) + __bfloat162float(s.scratch.solved.lo[j]);
-            s.delta.store(t, v, x * expf(s.prefix[valid - 1] - s.prefix[t]));
+            s.delta.store(t, v, x * exp2f((s.prefix[valid - 1] - s.prefix[t]) * LOG2E));
         }
         __syncthreads();
-        const float decay = expf(s.prefix[valid - 1]);
+        const float decay = exp2f(s.prefix[valid - 1] * LOG2E);
 #pragma unroll
         for (int j = 0; j < PER_WARP; ++j) {
             const int ti = warp + j * warps;
@@ -436,7 +442,12 @@ enum class gdn_path {
 
 static gdn_path select_gdn_mma_path(int device, const ggml_cuda_gdn_mma_args & a) {
     GGML_ASSERT(device >= 0 && device < GGML_CUDA_MAX_DEVICES);
-    if (!a.eligible || a.H_k != 16 || (a.H != 16 && a.H != 32 && a.H != 48 && a.H != 64) || a.n_tokens < 64 ||
+    // Architecture-independent gate: shape + token-count eligibility and overflow guards. Applied to
+    // every backend (CUDA / HIP / MUSA) exactly as before, except the token gate now admits a single
+    // decode token (n_tokens == 1). Sub-chunk multi-token calls (2..63) still fall back to the serial
+    // AR kernel, as they are better served there than by a one-valid-token MMA chunk.
+    if (!a.eligible || a.H_k != 16 || (a.H != 16 && a.H != 32 && a.H != 48 && a.H != 64) ||
+        (a.n_tokens != 1 && a.n_tokens < 64) ||
         a.n_tokens > INT64_MAX - 32 || a.rq3 <= 0 || a.n_seqs <= 0 || a.n_seqs > INT_MAX / (a.H * 4)) {
         return gdn_path::ar;
     }
@@ -465,21 +476,37 @@ static gdn_path select_gdn_mma_path(int device, const ggml_cuda_gdn_mma_args & a
     GGML_UNUSED_VARS(info);
     return gdn_path::ar;
 #else
-    // Enable only architectures benchmarked for this schedule. MMA support alone does not imply a speedup.
-    if (!ampere_mma_available(info.cc) ||
-        (info.cc != GGML_CUDA_CC_AMPERE_GA10X && info.cc != GGML_CUDA_CC_ADA_LOVELACE &&
-         info.cc != GGML_CUDA_CC_BLACKWELL && info.cc != GGML_CUDA_CC_GB10)) {
-        return gdn_path::ar;
+    // The gate (n_tokens / H / H_k), the architecture whitelist and the tile category are decided
+    // by the host-testable gdn_mma::select_tile so the two never drift. Only the device-side
+    // shared-memory availability (init<...>()) is resolved here, with a graceful fallback:
+    //  - prefill keeps the original "fall back to AR when the chosen slice does not fit" behaviour;
+    //  - decode (n_tokens == 1) additionally degrades slice32 -> slice32-one-block -> whole_head,
+    //    so a decode call still prefers the chunked kernel over the AR fallback.
+    const gdn_mma::tile t = gdn_mma::select_tile(
+        info.cc, info.nsm, ampere_mma_available(info.cc),
+        a.eligible, a.H, a.H_k, a.n_tokens, a.n_seqs, a.rq3);
+    const bool decode = (a.n_tokens == 1);
+    switch (t) {
+        case gdn_mma::tile::ar:
+            return gdn_path::ar;
+        case gdn_mma::tile::slice32_two_blocks:
+            if (init<16, 32, 2>(device)) {
+                return gdn_path::slice32_two_blocks;
+            }
+            return decode ? ((init<16, 32, 1>(device) ? gdn_path::slice32_one_block
+                                                     : (init<16, 128>(device) ? gdn_path::whole_head
+                                                                              : gdn_path::ar)))
+                          : gdn_path::ar;
+        case gdn_mma::tile::slice32_one_block:
+            if (init<16, 32, 1>(device)) {
+                return gdn_path::slice32_one_block;
+            }
+            return decode ? (init<16, 128>(device) ? gdn_path::whole_head : gdn_path::ar)
+                          : gdn_path::ar;
+        case gdn_mma::tile::whole_head:
+        default:
+            return init<16, 128>(device) ? gdn_path::whole_head : gdn_path::ar;
     }
-    // Value splitting pays off when whole heads leave at least half the SMs idle.
-    if (a.H * a.n_seqs * 2 <= info.nsm) {
-        // A grid that already fits in one wave benefits from a larger register budget.
-        if (a.H * a.n_seqs * 4 <= info.nsm) {
-            return init<16, 32, 1>(device) ? gdn_path::slice32_one_block : gdn_path::ar;
-        }
-        return init<16, 32, 2>(device) ? gdn_path::slice32_two_blocks : gdn_path::ar;
-    }
-    return init<16, 128>(device) ? gdn_path::whole_head : gdn_path::ar;
 #endif // GGML_USE_HIP
 }
 }  // namespace

@@ -405,6 +405,17 @@ if (NOT GGML_BACKEND_DL AND GGML_CPU)
     llama_build_and_test(test-gelu-quick.cpp  LABEL "main behavior backend"  LINK ggml)
 endif()
 
+# GDN MMA dispatch decision (gate / whitelist / tile category) is pure host logic extracted into
+# ggml/src/ggml-cuda/gated-delta-net-mma-dispatch.cuh, so it is unit-testable without a CUDA toolchain.
+add_executable(test-gdn-mma-dispatch test-gdn-mma-dispatch.cpp)
+target_compile_features(test-gdn-mma-dispatch PRIVATE cxx_std_17)
+target_include_directories(test-gdn-mma-dispatch PRIVATE ${CMAKE_SOURCE_DIR}/ggml/src/ggml-cuda)
+if (LLAMA_TESTS_INSTALL)
+    install(TARGETS test-gdn-mma-dispatch RUNTIME)
+endif()
+add_test(NAME test-gdn-mma-dispatch COMMAND test-gdn-mma-dispatch)
+set_property(TEST test-gdn-mma-dispatch PROPERTY LABELS "main behavior")
+
 # libmtmd
 llama_build_and_test(test-mtmd-c-api.c  LABEL behavior  LINK mtmd)
 
