@@ -398,9 +398,9 @@ static gguf_context_ptr get_gguf_ctx(const llm_arch arch, const bool moe, const 
     ms.add_kv(LLM_KV_FULL_ATTENTION_INTERVAL, uint32_t(2));
 
     if (arch == LLM_ARCH_QWEN3 || arch == LLM_ARCH_QWEN3 || arch == LLM_ARCH_QWEN3 || arch == LLM_ARCH_QWEN3 ||
-            arch == LLM_ARCH_QWEN3 || arch == LLM_ARCH_QWEN3 || arch == LLM_ARCH_QWEN3MOE || arch == LLM_ARCH_QWEN3 ||
             arch == LLM_ARCH_QWEN3 || arch == LLM_ARCH_QWEN3 || arch == LLM_ARCH_QWEN3 || arch == LLM_ARCH_QWEN3 ||
-            arch == LLM_ARCH_QWEN3 || arch == LLM_ARCH_QWEN3 || arch == LLM_ARCH_QWEN3
+            arch == LLM_ARCH_QWEN3 || arch == LLM_ARCH_QWEN3 || arch == LLM_ARCH_QWEN3 || arch == LLM_ARCH_QWEN3 ||
+            arch == LLM_ARCH_QWEN3 || arch == LLM_ARCH_QWEN3
             ) {
         GGML_ASSERT(n_layer >= 2);
         std::vector<uint32_t> n_head_per_layer;
