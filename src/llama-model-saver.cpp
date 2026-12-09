@@ -471,10 +471,11 @@ void llama_model_saver::add_kv_from_model() {
 
     add_kv(LLM_KV_SHORTCONV_L_CACHE,                 hparams.n_shortconv_l_cache);
 
-    add_kv(LLM_KV_XIELU_ALPHA_N,                     hparams.xielu_alpha_n, xielu_per_layer);
-    add_kv(LLM_KV_XIELU_ALPHA_P,                     hparams.xielu_alpha_p, xielu_per_layer);
-    add_kv(LLM_KV_XIELU_BETA,                        hparams.xielu_beta,    xielu_per_layer);
-    add_kv(LLM_KV_XIELU_EPS,                         hparams.xielu_eps,     xielu_per_layer);
+    // Phase-1 pruning removed LLM_ARCH_APERTUS; xielu_per_layer is now always false.
+    add_kv(LLM_KV_XIELU_ALPHA_N,                     hparams.xielu_alpha_n, false);
+    add_kv(LLM_KV_XIELU_ALPHA_P,                     hparams.xielu_alpha_p, false);
+    add_kv(LLM_KV_XIELU_BETA,                        hparams.xielu_beta,    false);
+    add_kv(LLM_KV_XIELU_EPS,                         hparams.xielu_eps,     false);
 
     add_kv(LLM_KV_ATTN_RES_BLOCK_SIZE,               hparams.attn_res_block_size);
     add_kv(LLM_KV_ACTIVATION_SITU_BETA,              hparams.situ_beta);

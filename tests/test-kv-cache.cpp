@@ -25,6 +25,34 @@ int main() {
 
     llama_backend_init();
 
+    // [#12] guard test: get_can_shift() must reflect hparams.n_pos_per_embd().
+    // After Phase-1 pruning, the Step35 guard was removed and only the
+    // n_pos_per_embd guard should remain. n_pos_per_embd() returns 1 for all
+    // non-multi-axis rope types (=> shift allowed) and GGML_MROPE_SECTIONS (>1)
+    // for MROPE/IMROPE (=> shift disallowed).
+    {
+        struct {
+            llama_rope_type rope_type;
+            bool            expected_can_shift;
+        } cases[] = {
+            { LLAMA_ROPE_TYPE_NONE,   true  }, // n_pos_per_embd == 1  -> shift allowed
+            { LLAMA_ROPE_TYPE_MROPE,  false }, // n_pos_per_embd  > 1  -> shift disallowed
+            { LLAMA_ROPE_TYPE_IMROPE, false }, // n_pos_per_embd  > 1  -> shift disallowed
+        };
+        for (const auto & c : cases) {
+            std::unique_ptr<llama_model> model(llama_model_create(LLM_ARCH_QWEN3, llama_model_default_params()));
+            init_model(*model, 1);
+            model->hparams.rope_type = c.rope_type;
+            const uint32_t n_pos = model->hparams.n_pos_per_embd();
+            // sanity: verify the underlying hparam value we are testing against
+            GGML_ASSERT((n_pos == 1) == c.expected_can_shift);
+
+            llama_kv_cache kv(*model, false, model->hparams, GGML_TYPE_F16, GGML_TYPE_F16,
+                    false, false, true, 32, 1, 0, LLAMA_SWA_TYPE_NONE, nullptr, nullptr, nullptr, nullptr);
+            GGML_ASSERT(kv.get_can_shift() == c.expected_can_shift);
+        }
+    }
+
     {
         std::string errors;
         llama_log_set([](ggml_log_level level, const char * text, void * user_data) {
