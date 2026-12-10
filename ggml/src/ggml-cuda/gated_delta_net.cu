@@ -1,5 +1,6 @@
 #include "gated_delta_net.cuh"
 #include "gated-delta-net-mma.cuh"
+#include "gated-delta-net-mma-dispatch.cuh"
 #include "ggml-cuda/common.cuh"
 
 #include <cstdint>
@@ -112,7 +113,7 @@ gated_delta_net_cuda(const float * q,
             float g_reg[rows_per_lane];
 #pragma unroll
             for (int r = 0; r < rows_per_lane; r++) {
-                g_reg[r] = expf(KDA ? g_t[r * lanes_per_col + lane_in_col] : g_t[0]);
+                g_reg[r] = exp2f((KDA ? g_t[r * lanes_per_col + lane_in_col] : g_t[0]) * gdn_mma::log2e_f);
             }
 
             // same update as below, without the attention output
@@ -181,7 +182,7 @@ gated_delta_net_cuda(const float * q,
         }
 
         if constexpr (!KDA) {
-            const float g_val = expf(*g_t);
+            const float g_val = exp2f(*g_t * gdn_mma::log2e_f);
 
             // kv[col] = (S^T @ k)[col] = sum_i S[i][col] * k[i]
             float kv_shard = 0.0f;
@@ -213,7 +214,7 @@ gated_delta_net_cuda(const float * q,
             float g_reg[rows_per_lane];
 #pragma unroll
             for (int r = 0; r < rows_per_lane; r++) {
-                g_reg[r] = expf(g_t[r * lanes_per_col + lane_in_col]);
+                g_reg[r] = exp2f(g_t[r * lanes_per_col + lane_in_col] * gdn_mma::log2e_f);
             }
 
             // kv[col] = sum_i g[i] * S[i][col] * k[i]
@@ -368,7 +369,9 @@ static ggml_cuda_gdn_mma_args ggml_cuda_gdn_mma_args_from_tensor(const ggml_tens
         (int64_t) (beta->nb[2] / sizeof(float)),
         (int64_t) (beta->nb[3] / sizeof(float)),
         1.0f / sqrtf((float) S_v),
-        g->ne[0] == 1 && ggml_get_op_params_i32(dst, 0) < v->ne[2] && S_v == 128 && q->ne[0] == 128,
+        g->ne[0] == 1 &&
+            (ggml_get_op_params_i32(dst, 0) <= 1 || ggml_get_op_params_i32(dst, 0) < v->ne[2]) &&
+            S_v == 128 && q->ne[0] == 128,
     };
 }
 

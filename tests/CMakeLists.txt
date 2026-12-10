@@ -457,3 +457,10 @@ target_compile_features(test-llama-graph-compile PRIVATE cxx_std_17)
 target_compile_definitions(test-llama-graph-compile PRIVATE LLAMA_GRAPH_CPP_PATH="${CMAKE_CURRENT_SOURCE_DIR}/../src/llama-graph.cpp")
 add_test(NAME test-llama-graph-compile COMMAND test-llama-graph-compile "${CMAKE_CURRENT_SOURCE_DIR}/../src/llama-graph.cpp")
 set_property(TEST test-llama-graph-compile PROPERTY LABELS "main")
+
+# GDN MMA dispatch test (Issue #20) - pure host, no CUDA required
+add_executable(test-gdn-mma-dispatch test-gdn-mma-dispatch.cpp)
+target_compile_features(test-gdn-mma-dispatch PRIVATE cxx_std_17)
+target_include_directories(test-gdn-mma-dispatch PRIVATE ${CMAKE_SOURCE_DIR}/ggml/src/ggml-cuda)
+add_test(NAME test-gdn-mma-dispatch COMMAND test-gdn-mma-dispatch)
+set_property(TEST test-gdn-mma-dispatch PROPERTY LABELS "main")
