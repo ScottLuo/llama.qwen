@@ -1396,10 +1396,11 @@ void llama_model_base::load_hparams(llama_model_loader & ml) {
 
         ml.get_key(LLM_KV_ROPE_DIMENSION_COUNT, hparams.n_rot_full, false);
 
-        // Phase-1 pruning removed the wrapper condition; the n_rot sanity check is now unconditional
-        if (hparams.n_rot_full != hparams.n_embd_head_k_full) {
-            throw std::runtime_error(format("invalid n_rot: %u, expected %u", hparams.n_rot_full, hparams.n_embd_head_k_full));
-        }
+        // The n_rot sanity check (n_rot == head-K size) only applied to the RoPE-full archs
+        // (LLAMA/DECI/FALCON/LLAMA_EMBED), which are pruned in this Qwen-only fork.
+        // All surviving archs are Qwen-family, where n_rot may legitimately differ from the
+        // head-K size (e.g. Qwen3.5 GDN layers use partial rotation: n_rot=64 vs head-K=256),
+        // so the check is dropped here.
     } else {
         hparams.n_rot_full = 0;
         hparams.n_embd_head_k_full = 0;
